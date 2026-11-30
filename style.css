@@ -55,6 +55,7 @@ a:focus-visible, .chip:focus-visible { outline: 3px solid var(--gold); outline-o
 .chip:hover { filter: brightness(1.08); }
 .chip img, .chip svg { width: 24px; height: 24px; flex: none; }
 .chip.green { background: linear-gradient(#8fe05a, #3f9e22); }
+.chip.play { background: linear-gradient(#3b4452, #141a22); }
 .chip.small { font-size: 16px; padding: 9px 16px 11px; background: #fff; color: var(--ink); -webkit-text-stroke: 0; box-shadow: 0 4px 0 var(--ink); cursor: default; }
 .chip.small:hover { filter: none; }
 .soon-line { margin: 16px 0 0; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
