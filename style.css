@@ -131,6 +131,8 @@ a:focus-visible, .chip:focus-visible { outline: 3px solid var(--gold); outline-o
 .bedrock nav a { color: #fff; text-decoration: none; border-bottom: 2px solid var(--gold); padding-bottom: 1px; }
 .bedrock nav a:hover { color: var(--gold); }
 .bedrock small { color: var(--muted); font-size: 14px; }
+.bedrock small.credits { display: block; margin-top: 8px; font-size: 12px; }
+.bedrock small.credits a { color: inherit; }
 
 /* ---------------------------------------------------------------- the rules pages */
 .page { background: url(assets/stone.png) 0 0 / var(--tile) var(--tile); position: relative; padding: 0 0 64px; min-height: 100vh; }
