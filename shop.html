@@ -18,7 +18,16 @@
     position: relative; border-radius: 26px; border: 4px solid var(--ink); padding: 26px 22px 24px;
     background: linear-gradient(#1c5e99, #0b2f5c); box-shadow: 0 8px 0 var(--ink), 0 18px 40px rgba(0,0,0,.45);
   }
-  .card.limited { background: linear-gradient(#57299a, #1a0c3d); box-shadow: 0 0 0 4px #ffcf4a inset, 0 8px 0 var(--ink), 0 0 40px rgba(255,200,70,.35); }
+  /* a limited pack's card, in its own colours (the Shop Editor's, as in the game; gold and royal purple unless changed) */
+  .card.limited { --top: #57299a; --bottom: #1a0c3d; --frame: #ffcf4a; --tag: #ed3842;
+    background: linear-gradient(var(--top), var(--bottom));
+    box-shadow: 0 0 0 4px var(--frame) inset, 0 8px 0 var(--ink), 0 0 40px color-mix(in srgb, var(--frame) 40%, transparent); }
+  .card.limited > :not(.fx):not(.timer) { position: relative; z-index: 1; }
+  .card.limited .ribbon { background: linear-gradient(color-mix(in srgb, var(--tag), #fff 22%), var(--tag)); }
+  /* a Christmas card: the game's snowflakes falling inside it and snow along its top (drawn on .fx), a frosty glow */
+  .fx { position: absolute; inset: 4px; border-radius: 18px; overflow: hidden; pointer-events: none; z-index: 0; }
+  .fx canvas { width: 100%; height: 100%; display: block; }
+  .card.xmas .pic::before { background: radial-gradient(rgba(205,237,255,.6), rgba(205,237,255,0) 65%); }
   .ribbon {
     display: inline-block; margin: -2px auto 12px; padding: 8px 26px 10px; border-radius: 16px; border: 3px solid var(--ink);
     background: linear-gradient(#ff6b5e, #d6333a); font: 700 20px/1 var(--display); color: #fff;
@@ -27,7 +36,7 @@
   }
   @keyframes pulse { 50% { transform: scale(1.05); } }
   .timer {
-    position: absolute; top: -16px; right: -12px; padding: 6px 16px 8px; border-radius: 18px; border: 3px solid var(--ink);
+    z-index: 2; position: absolute; top: -16px; right: -12px; padding: 6px 16px 8px; border-radius: 18px; border: 3px solid var(--ink);
     background: linear-gradient(#a06cf2, #5c31a8); font: 700 17px/1 var(--display); color: #fff;
     -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; box-shadow: 0 4px 0 var(--ink);
   }
@@ -77,6 +86,7 @@
   </div>
 
   <div id="pack" class="card" hidden>
+    <div class="fx" id="fx" hidden><canvas id="snow"></canvas></div>
     <div id="timer" class="timer" hidden></div>
     <div><span id="ribbon" class="ribbon" hidden>LIMITED TIME</span></div>
     <div class="title" id="title"></div>
@@ -121,7 +131,7 @@
   // the item that comes with a pack: its picture in assets/shop/<item key>.png, a strip of n frames of w x h, shown k times as big
   var items = {
     golden_sparky_wings: { w: 37, h: 23, n: 3, k: 7, fps: 5 },
-    frost_mace: { w: 39, h: 41, n: 6, k: 5, fps: 8 },
+    frost_mace: { w: 39, h: 41, n: 6, k: 5, fps: 8, still: true },     // (a weapon held still, as in the game's card)
     reindeer: { w: 17, h: 22, n: 1, k: 9, fps: 1 }
   };
   // the pack's picture: an animated strip of square frames (like the game's store), or the item that comes with it
@@ -133,7 +143,7 @@
       el.style.width = (s.w * s.k) + 'px'; el.style.height = (s.h * s.k) + 'px';
       el.style.backgroundImage = 'url(assets/shop/' + key + '.png)';
       el.style.backgroundSize = (s.w * s.n * s.k) + 'px ' + (s.h * s.k) + 'px';
-      if (s.n > 1) animate(el, s.n, s.w * s.k, s.fps);
+      if (s.n > 1 && !s.still) animate(el, s.n, s.w * s.k, s.fps);
       return;
     }
     var f = art[product];
@@ -147,6 +157,39 @@
   function animate(el, frames, step, fps) {
     var i = 0;
     setInterval(function () { i = (i + 1) % frames; el.style.backgroundPosition = (-i * step) + 'px 0'; }, 1000 / fps);
+  }
+
+  // a Christmas card: the game's snowflakes (ChristmasSnow), falling and swaying, a few of them big, and a soft drift of
+  // snow along its top - the same sums as the game's store card (StoreWindow.LimitedCard), a little bigger on a tall card
+  function snow() {
+    var fx = $('fx'), cv = $('snow'), ctx = cv.getContext('2d'), flakes = [new Image(), new Image()], t0 = performance.now();
+    flakes[0].src = 'assets/shop/flake_0.png'; flakes[1].src = 'assets/shop/flake_1.png';
+    fx.hidden = false;
+    function frame(now) {
+      var dpr = window.devicePixelRatio || 1, w = fx.clientWidth, h = fx.clientHeight;
+      if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h); ctx.imageSmoothingEnabled = false;
+      var t = (now - t0) / 1000, k = Math.min(1.6, Math.max(1, h / 476)), art = Math.max(1, Math.round(2 * k));
+      function rep(x, n) { return x - Math.floor(x / n) * n; }
+      for (var i = 0; i < 16; i++) {
+        var u = rep(t * (0.06 + (i % 5) * 0.015) + i * 0.173, 1);
+        var sx = rep(i * 47.3 * k, w - 24 * k) + 12 * k + Math.sin(t * 1.1 + i * 1.7) * 10 * k;
+        var sy = (h + 40 * k) * u - 20 * k;
+        var big = i % 5 === 0, f = flakes[big ? 1 : i % 2];
+        if (!f.complete || !f.naturalWidth) continue;
+        var fs = f.naturalWidth * art * (big ? 2 : 1);
+        ctx.globalAlpha = 0.8 + 0.2 * (i % 3) / 2;
+        ctx.drawImage(f, Math.round(sx - fs / 2), Math.round(sy - fs / 2), fs, fs);
+      }
+      ctx.globalAlpha = 1;
+      for (var x = 0; x < w + 12 * k; x += 16 * k) {
+        var r = (11 + 4 * Math.sin(x / k * 0.37)) * k;
+        ctx.fillStyle = '#c7ddfa'; ctx.beginPath(); ctx.arc(x, 2 * k, r + 2 * k, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#f7fcff'; ctx.beginPath(); ctx.arc(x, 0, r, 0, Math.PI * 2); ctx.fill();
+      }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
   }
 
   // "13d 4h", then "4h 12m", then "12m 9s"; the pack leaves when it reaches 0
@@ -177,6 +220,10 @@
       if (p.limited) {
         $('pack').classList.add('limited');
         $('ribbon').hidden = false;
+        // (its card's colours, from the game's Shop Editor: an older server leaves them out, and the card stays purple)
+        var vars = { cardTop: '--top', cardBottom: '--bottom', cardFrame: '--frame', cardTag: '--tag' };
+        for (var v in vars) if (/^#[0-9A-Fa-f]{6}$/.test(p[v] || '')) $('pack').style.setProperty(vars[v], p[v]);
+        if (p.christmas) { $('pack').classList.add('xmas'); snow(); }
         if (p.until) { until = Date.parse(p.until); $('timer').hidden = false; tick(); setInterval(tick, 1000); }
       }
       sprite(p.product, p.item, p.itemKey);
