@@ -99,6 +99,8 @@
 (function () {
   var API = 'https://play.sparkiagame.com';
   var code = new URLSearchParams(location.search).get('c') || '';
+  // (testing with a server on your own PC: it serves this page itself, so the pack comes from that same server)
+  if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') API = location.origin;
   // (no answer in 12 seconds: say so instead of loading forever)
   function get(url) {
     var ctl = window.AbortController ? new AbortController() : null;
@@ -116,16 +118,22 @@
   function problem(text) { $('problemText').textContent = text; show('problem'); }
   function fmt(n) { return Number(n).toLocaleString('en-US'); }
 
-  // the pack's picture: an animated strip of square frames (like the game's store), or the wings flapping
-  function sprite(product, item) {
+  // the item that comes with a pack: its picture in assets/shop/<item key>.png, a strip of n frames of w x h, shown k times as big
+  var items = {
+    golden_sparky_wings: { w: 37, h: 23, n: 3, k: 7, fps: 5 },
+    frost_mace: { w: 39, h: 41, n: 6, k: 5, fps: 8 },
+    reindeer: { w: 17, h: 22, n: 1, k: 9, fps: 1 }
+  };
+  // the pack's picture: an animated strip of square frames (like the game's store), or the item that comes with it
+  function sprite(product, item, itemKey) {
     var el = $('sprite');
     if (item) {
-      // Golden Sparky Wings: 3 frames of 37 x 23, shown 7x
-      var k = 7, w = 37, h = 23;
-      el.style.width = (w * k) + 'px'; el.style.height = (h * k) + 'px';
-      el.style.backgroundImage = 'url(assets/shop/golden_sparky_wings.png)';
-      el.style.backgroundSize = (w * 3 * k) + 'px ' + (h * k) + 'px';
-      animate(el, 3, w * k, 5);
+      var key = itemKey || 'golden_sparky_wings', s = items[key];
+      if (!s) { el.hidden = true; return; }
+      el.style.width = (s.w * s.k) + 'px'; el.style.height = (s.h * s.k) + 'px';
+      el.style.backgroundImage = 'url(assets/shop/' + key + '.png)';
+      el.style.backgroundSize = (s.w * s.n * s.k) + 'px ' + (s.h * s.k) + 'px';
+      if (s.n > 1) animate(el, s.n, s.w * s.k, s.fps);
       return;
     }
     var f = art[product];
@@ -171,7 +179,7 @@
         $('ribbon').hidden = false;
         if (p.until) { until = Date.parse(p.until); $('timer').hidden = false; tick(); setInterval(tick, 1000); }
       }
-      sprite(p.product, p.item);
+      sprite(p.product, p.item, p.itemKey);
       document.title = (p.item || p.name) + ' - Sparkia Store';
       show('pack');
     })
