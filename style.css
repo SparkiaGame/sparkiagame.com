@@ -87,7 +87,7 @@ a:focus-visible, .chip:focus-visible { outline: 3px solid var(--gold); outline-o
 .surface, .surface * { pointer-events: none; }
 .ground {
   position: absolute; left: 0; right: 0; bottom: 0; height: var(--tile);
-  background: url(assets/grass.png) repeat-x left top / var(--tile) var(--tile);
+  background: url(assets/grass.png?v=3) repeat-x left top / var(--tile) var(--tile);
 }
 
 /* ---------------------------------------------------------------- the layers underground */
@@ -97,11 +97,11 @@ a:focus-visible, .chip:focus-visible { outline: 3px solid var(--gold); outline-o
 }
 .layer::before { content: ""; position: absolute; inset: 0; background: rgba(6,18,28,.5); }
 .layer > * { position: relative; }
-.dirt { background-image: url(assets/dirt.png); }
+.dirt { background-image: url(assets/dirt.png?v=3); }
 .dirt::before { background: linear-gradient(rgba(20,10,4,.25), rgba(20,10,4,.55)); }
-.stone { background-image: url(assets/stone.png); }
+.stone { background-image: url(assets/stone.png?v=3); }
 .stone::before { background: rgba(10,18,26,.55); }
-.cave { background-image: url(assets/cave_wall.png); }
+.cave { background-image: url(assets/cave_wall.png?v=3); }
 .cave::before { background: rgba(14,10,30,.45); }
 .water { background-image: url(assets/water.png); }
 .water::before { background: rgba(4,22,44,.45); }
@@ -122,7 +122,7 @@ a:focus-visible, .chip:focus-visible { outline: 3px solid var(--gold); outline-o
 
 /* ---------------------------------------------------------------- bedrock */
 .bedrock {
-  position: relative; background: url(assets/bedrock.png) 0 0 / var(--tile) var(--tile); padding: 48px 16px 40px; text-align: center;
+  position: relative; background: url(assets/bedrock.png?v=3) 0 0 / var(--tile) var(--tile); padding: 48px 16px 40px; text-align: center;
 }
 .bedrock::before { content: ""; position: absolute; inset: 0; background: rgba(4,4,10,.62); }
 .bedrock > * { position: relative; }
@@ -134,7 +134,7 @@ a:focus-visible, .chip:focus-visible { outline: 3px solid var(--gold); outline-o
 .bedrock small a { color: inherit; }
 
 /* ---------------------------------------------------------------- the rules pages */
-.page { background: url(assets/stone.png) 0 0 / var(--tile) var(--tile); position: relative; padding: 0 0 64px; min-height: 100vh; }
+.page { background: url(assets/stone.png?v=3) 0 0 / var(--tile) var(--tile); position: relative; padding: 0 0 64px; min-height: 100vh; }
 .page::before { content: ""; position: absolute; inset: 0; background: rgba(8,22,32,.72); }
 .page > * { position: relative; }
 .topbar { background: linear-gradient(var(--sky-top), var(--sky-low)); border-bottom: 4px solid var(--ink); padding: 14px 16px; }
