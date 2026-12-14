@@ -103,8 +103,11 @@ a:focus-visible, .chip:focus-visible { outline: 3px solid var(--gold); outline-o
 .stone::before { background: rgba(10,18,26,.55); }
 .cave { background-image: url(assets/cave_wall.png?v=3); }
 .cave::before { background: rgba(14,10,30,.45); }
-.water { background-image: url(assets/water.png); }
-.water::before { background: rgba(4,22,44,.45); }
+/* the Go fishing layer: the game's Settings / moderation page backdrop (night blue to teal, two soft glows, a faint
+   diamond lattice and rising sparks; drawn by backdrop.js, this gradient is what shows without it) */
+.night { background: linear-gradient(#091229, #0d334d); overflow: hidden; }
+.night::before { display: none; }
+.night > canvas.backdrop { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 
 .feature {
   max-width: 1040px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 40px;
@@ -118,6 +121,7 @@ a:focus-visible, .chip:focus-visible { outline: 3px solid var(--gold); outline-o
 .sign p { margin: 0 0 10px; color: var(--text); max-width: 36em; }
 .sign p:last-child { margin-bottom: 0; }
 .scene { position: relative; height: 400px; }
+.scene.tall { height: 780px; }      /* (a full-size tree: five tiles over the ledge) */
 .scene img { position: absolute; }
 
 /* ---------------------------------------------------------------- bedrock */
@@ -163,6 +167,7 @@ a:focus-visible, .chip:focus-visible { outline: 3px solid var(--gold); outline-o
   .feature, .feature.flip { grid-template-columns: 1fr; gap: 18px; }
   .feature.flip .sign { order: 0; }
   .scene { height: 260px; order: -1; }
+  .scene.tall { height: 490px; }
   .lettering { -webkit-text-stroke-width: 4px; text-shadow: 0 3px 0 var(--ink); }
   .surface { height: 230px; }
   .surface .props { transform: translateX(-50%) scale(.6); transform-origin: bottom center; }
