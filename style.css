@@ -87,7 +87,7 @@ a:focus-visible, .chip:focus-visible { outline: 3px solid var(--gold); outline-o
 .surface, .surface * { pointer-events: none; }
 .ground {
   position: absolute; left: 0; right: 0; bottom: 0; height: var(--tile);
-  background: url(assets/grass.png?v=3) repeat-x left top / var(--tile) var(--tile);
+  background: url(assets/grass_joined.png?v=4) repeat-x left top / var(--tile) var(--tile);
 }
 
 /* ---------------------------------------------------------------- the layers underground */
@@ -97,7 +97,7 @@ a:focus-visible, .chip:focus-visible { outline: 3px solid var(--gold); outline-o
 }
 .layer::before { content: ""; position: absolute; inset: 0; background: rgba(6,18,28,.5); }
 .layer > * { position: relative; }
-.dirt { background-image: url(assets/dirt.png?v=3); }
+.dirt { background-image: url(assets/dirt_joined.png?v=4); }      /* (joined like the game's dirt: one piece of ground) */
 .dirt::before { background: linear-gradient(rgba(20,10,4,.25), rgba(20,10,4,.55)); }
 .stone { background-image: url(assets/stone.png?v=3); }
 .stone::before { background: rgba(10,18,26,.55); }
