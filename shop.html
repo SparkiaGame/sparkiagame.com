@@ -193,57 +193,212 @@
     requestAnimationFrame(frame);
   }
 
-  // a New Year's card: fireworks going up and bursting, confetti falling and a string of party lights along its top - the
-  // same sums as the game's store card (StoreWindow.NewYearCard)
+  // a New Year's card: the game's own fireworks (FireworkSim: the shells of its New Year's shows) and confetti (ConfettiSim),
+  // and the strings of party lights from its New Year Party weather - the same sums as the game's store card (PartyCardFx)
   function newYear() {
-    var fx = $('fx'), cv = $('snow'), ctx = cv.getContext('2d'), t0 = performance.now();
-    var colors = [[255, 212, 74], [255, 84, 97], [77, 217, 255], [115, 242, 102], [255, 120, 230]];
+    var fx = $('fx'), cv = $('snow'), ctx = cv.getContext('2d'), lights = new Image(), TAU = Math.PI * 2;
+    var t = 0, last = 0, next = 0, bursts = [], comets = [], paper = [], w = 1, h = 1, halfH = 6, WIDE = 9;
+    lights.src = 'assets/shop/party_lights.png';
     fx.hidden = false;
-    function rep(x, n) { return x - Math.floor(x / n) * n; }
-    function mix(a, b, m) { return [0, 1, 2].map(function (i) { return Math.round(a[i] + (b[i] - a[i]) * m); }); }
-    function ink(c, a) { ctx.fillStyle = 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + Math.max(0, Math.min(1, a)) + ')'; }
-    function pixel(x, y, s) { ctx.fillRect(Math.round(x - s / 2), Math.round(y - s / 2), s, s); }
-    function dot(x, y, r) { ctx.beginPath(); ctx.arc(x, y, Math.max(0, r), 0, Math.PI * 2); ctx.fill(); }
-    function lightsY(s) { return 1 + 9 * Math.abs(Math.sin(s * Math.PI * 2)); }
-    var white = [255, 255, 255];
-    function frame(now) {
-      var dpr = window.devicePixelRatio || 1, w = fx.clientWidth, h = fx.clientHeight;
-      if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
-      var t = (now - t0) / 1000, k = Math.min(1.6, Math.max(1, h / 476)), px = Math.max(2, Math.round(3 * k)), i, j, u, c;
-      for (var f = 0; f < 5; f++) {
-        var turn = t / 2.6 + f * 0.2 + 7, n = Math.floor(turn); u = turn - n;
-        var bx = w * (0.12 + 0.76 * rep((n * 5 + f) * 0.618034, 1)), by = h * (0.14 + 0.46 * rep((n * 5 + f) * 0.414214, 1));
-        c = colors[(n + f) % colors.length];
-        if (u < 0.3) {
-          var up = 1 - (1 - u / 0.3) * (1 - u / 0.3), y0 = h + (by - h) * up;
-          for (j = 0; j < 4; j++) { ink([255, 230, 153], 0.8 - j * 0.2); pixel(bx, y0 + j * px * 1.5, px); }
+    function R(a, b) { return a + Math.random() * (b - a); }
+    function clamp(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+    function mix(a, b, m) { m = clamp(m); return [a[0] + (b[0] - a[0]) * m, a[1] + (b[1] - a[1]) * m, a[2] + (b[2] - a[2]) * m]; }
+    function hash(a, b) { var x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); }
+    var white = [255, 255, 255], gold = [255, 178, 46], amber = [255, 117, 20], cream = [255, 235, 178], silver = [219, 237, 255];
+    var bright = [[255, 51, 61], [56, 255, 107], [66, 133, 255], [255, 82, 199], [168, 92, 255], [51, 235, 255], [255, 158, 41], [255, 230, 77]];
+    function pick() { return bright[Math.floor(Math.random() * 8)]; }
+    function other(c) { for (var i = 0; i < 8; i++) { var o = pick(); if (Math.abs(o[0] - c[0]) + Math.abs(o[1] - c[1]) + Math.abs(o[2] - c[2]) > 204) return o; } return cream; }
+
+    // ---- fireworks, in tiles from the middle of the card (y up)
+    //          life, drag, fall, trail, width, flash, turn
+    var kinds = {
+      peony: [1.75, 2.4, 1.4, 0.30, 0.045, 1, 1], chrys: [2.1, 2.5, 1.5, 0.42, 0.045, 1, 0.45], willow: [3.6, 1.75, 2.3, 1.0, 0.05, 1, 1],
+      ring: [1.7, 2.4, 1.1, 0.14, 0.055, 0.5, 1], palm: [2.3, 1.9, 2.3, 0.75, 0.10, 1, 1], crackle: [2.2, 2.6, 1.0, 0.32, 0.045, 1, 1],
+      star: [2.2, 2.6, 0.8, 0.10, 0.06, 0.4, 1], strobe: [2.4, 2.3, 0.9, 0.05, 0.045, 1, 1]
+    };
+    function burst(kind, at, x, y, size, a, b, n, flash) {
+      var k = kinds[kind], u = { kind: kind, at: at, x: x, y: y, life: k[0], drag: k[1], fall: k[2], trail: k[3], width: k[4], flash: flash === undefined ? k[5] : flash, turn: k[6], a: a, b: b, stars: [] };
+      var spin = R(0, Math.PI), lean = R(-0.6, 0.6);
+      for (var i = 0; i < n; i++) {
+        var vx, vy, s = 1, a1;
+        if (kind === 'ring') { a1 = i / n * TAU + lean; vx = Math.cos(a1); vy = Math.sin(a1); }
+        else if (kind === 'star') {
+          var q = i / n * 10, side = Math.floor(q), f = q - side, ra = side % 2 ? 0.42 : 1, rb = side % 2 ? 1 : 0.42, aa = Math.PI / 2 + side * Math.PI / 5, ab = aa + Math.PI / 5;
+          vx = Math.cos(aa) * ra * (1 - f) + Math.cos(ab) * rb * f; vy = Math.sin(aa) * ra * (1 - f) + Math.sin(ab) * rb * f;
+        } else if (kind === 'palm') { a1 = spin + (i + R(-0.2, 0.2)) / n * TAU; vx = Math.cos(a1); vy = Math.sin(a1) * 0.85 + 0.25; s = R(0.8, 1.05); }
+        else {
+          // (thrown out every way in 3D, evenly, and seen flat: a real ball of stars)
+          var z = 1 - 2 * (i + 0.5) / n, ring = Math.sqrt(Math.max(0, 1 - z * z)); a1 = i * 2.399963 + spin;
+          vx = ring * Math.cos(a1); vy = ring * Math.sin(a1);
+          s = kind === 'willow' ? R(0.72, 1.05) : kind === 'strobe' ? R(0.45, 1.05) : R(0.93, 1.04);
+        }
+        var v = size * u.drag * s;
+        u.stars.push([vx * v, vy * v + 0.35, R(0, 0.28), Math.random() * 1000]);
+      }
+      bursts.push(u);
+    }
+    function shell() {
+      var x = R(-0.38, 0.38) * WIDE, y = R(-0.25, 0.62) * halfH, from = -halfH - 0.3, rise = 0.75 + 0.06 * (y - from), pop = t + rise;
+      var a = pick(), b = other(a), size = R(1.7, 2.5), big = Math.random() < 0.11;
+      comets.push({ at: t, rise: rise, x0: x + R(-1, 1), y0: from, x1: x, y1: y, c: big ? cream : gold, w: big ? 0.09 : 0.05, seed: Math.random() * 100 });
+      if (big) {
+        switch (Math.floor(Math.random() * 3)) {
+          case 0: burst('willow', pop, x, y, 3.35, gold, amber, 96, 1.35); burst('peony', pop, x, y, 1.4, a, a, 44, 0); break;
+          case 1: burst('chrys', pop, x, y, 3.05, a, b, 104, 1.35); burst('ring', pop, x, y, 3.6, cream, cream, 48, 0); break;
+          default: burst('star', pop, x, y, 2.9, cream, a, 90, 1.35); burst('peony', pop, x, y, 1.6, b, b, 50, 0);
+        }
+        return;
+      }
+      switch (Math.floor(Math.random() * 5)) {
+        case 0: burst('peony', pop, x, y, size, a, a, 110); burst('peony', pop, x, y, size * 0.45, b, b, 30, 0); break;
+        case 1: burst('chrys', pop, x, y, size * 1.05, a, b, 96); break;
+        case 2: burst('palm', pop, x, y, size * 1.1, gold, amber, 16); burst('peony', pop, x, y, size * 0.4, a, a, 26, 0); break;
+        case 3: burst('crackle', pop, x, y, size, a, cream, 80); break;
+        default: burst('strobe', pop, x, y, size, silver, silver, 60); burst('peony', pop, x, y, size * 0.8, a, a, 70, 0);
+      }
+    }
+    // (a soft round light: one little picture for each colour, kept)
+    var dots = {}, tile = 1;
+    function light(c) {
+      var key = (c[0] >> 4) + ',' + (c[1] >> 4) + ',' + (c[2] >> 4), d = dots[key];
+      if (d) return d;
+      d = dots[key] = document.createElement('canvas'); d.width = d.height = 32;
+      var g = d.getContext('2d'), p = g.createImageData(32, 32);
+      for (var y = 0; y < 32; y++) for (var x = 0; x < 32; x++) {
+        var k = clamp(1 - Math.hypot((x + 0.5) / 16 - 1, (y + 0.5) / 16 - 1)), i = (y * 32 + x) * 4;
+        p.data[i] = c[0]; p.data[i + 1] = c[1]; p.data[i + 2] = c[2]; p.data[i + 3] = 255 * k * k * (0.35 + 0.65 * k);
+      }
+      g.putImageData(p, 0, 0);
+      return d;
+    }
+    function X(x) { return w / 2 + x * tile; }
+    function Y(y) { return h / 2 - y * tile; }
+    function dot(x, y, r, c, a) {
+      if (a <= 0.01) return;
+      ctx.globalAlpha = Math.min(1, a) * 0.9; r *= tile;
+      ctx.drawImage(light(c), X(x) - r, Y(y) - r, r * 2, r * 2);
+    }
+    function strip(x0, y0, a0, x1, y1, a1, wide) {
+      var a = (a0 + a1) / 2;
+      if (a <= 0.01) return;
+      ctx.globalAlpha = Math.min(1, a) * 0.8; ctx.lineWidth = Math.max(0.7, wide * tile);
+      ctx.beginPath(); ctx.moveTo(X(x0), Y(y0)); ctx.lineTo(X(x1), Y(y1)); ctx.stroke();
+    }
+    function css(c) { return 'rgb(' + Math.round(c[0]) + ',' + Math.round(c[1]) + ',' + Math.round(c[2]) + ')'; }
+    function drawBurst(b) {
+      var T = t - b.at, k = b.drag, u = T / b.life, F = [], G = [], i, j;
+      if (b.flash > 0 && T < 0.55) {
+        var q = T / 0.55, q2 = clamp(T / 0.16), glow = mix(b.a, white, 0.25);
+        dot(b.x, b.y, 0.7 + 1.4 * q2, white, 0.85 * b.flash * (1 - q2) * (1 - q2));
+        dot(b.x, b.y, 2.6 + 1.5 * q, glow, 0.34 * b.flash * (1 - q) * (1 - q));
+        dot(b.x, b.y, 7.5, glow, 0.10 * b.flash * (1 - q));
+      }
+      var seg = b.kind === 'willow' || b.kind === 'palm' ? 7 : b.kind === 'chrys' ? 5 : b.kind === 'strobe' ? 0 : 3, back = Math.min(T, b.trail * (0.55 + 0.45 * clamp(T)));
+      for (j = 0; j <= seg; j++) {
+        var tj = Math.max(0, T - (seg ? back * j / seg : 0)), fj = (1 - Math.exp(-k * tj)) / k;
+        F.push(fj); G.push(b.fall * (tj - fj) / k * 1.9);
+      }
+      var hue = b.turn >= 1 ? mix(b.a, b.b, u * 1.1) : mix(b.a, b.b, (u - b.turn) / 0.16), line = mix(hue, white, 0.10 + 0.6 * clamp(1 - T / 0.22)), core = mix(hue, white, 0.62);
+      ctx.strokeStyle = css(line);
+      var hs = b.kind === 'palm' ? 1.5 : b.kind === 'willow' ? 0.72 : b.kind === 'star' ? 1.35 : 1;
+      for (i = 0; i < b.stars.length; i++) {
+        var s = b.stars[i], end = 1 - s[2], v = u / end;
+        if (v >= 1) {
+          // (a crackling star's end: a tiny burst of white sparks where it went out)
+          var z = T - b.life * end;
+          if (b.kind === 'crackle' && z < 0.26) {
+            var at = b.life * end, f = (1 - Math.exp(-k * at)) / k, cx = b.x + s[0] * f, cy = b.y + s[1] * f - b.fall * (at - f) / k * 1.9, e = z / 0.26, o = 0.10 + 0.30 * (1 - (1 - e) * (1 - e));
+            dot(cx, cy, 0.20 * (1 - e) + 0.05, white, 0.8 * (1 - e) * (1 - e));
+            for (j = 0; j < 5; j++) { var an = (j + hash(s[3], j)) * 1.2566; dot(cx + Math.cos(an) * o, cy + Math.sin(an) * o, 0.06, cream, 1 - e); }
+          }
           continue;
         }
-        var v = (u - 0.3) / 0.7, spread = 1 - Math.pow(1 - v, 3), fade = Math.min(1, (1 - v) * 1.6);
-        if (v < 0.18) { ink([255, 247, 217], 0.4 * (1 - v / 0.18)); dot(bx, by, 15 * k * (1 - v * 3)); }
-        for (j = 0; j < 24; j++) {
-          var a = j * Math.PI / 12, reach = (j % 2 === 0 ? 72 : 46) * k;
-          for (var q = 0; q < 4; q++) {
-            var rr = reach * spread * (1 - q * 0.17);
-            ink(mix(c, white, q === 0 ? 0.55 : 0.1), fade * (1 - q * 0.2));
-            pixel(bx + Math.cos(a) * rr, by + Math.sin(a) * rr + 26 * k * v * v * (1 - q * 0.17), q === 0 ? px + 1 : px);
-          }
+        var a = v < 0.55 ? 1 : 1 - (v - 0.55) / 0.45; a *= a;
+        var px = b.x + s[0] * F[0], py = b.y + s[1] * F[0] - G[0], x0 = px, y0 = py;
+        if (b.kind === 'strobe') {
+          if (u < 0.08 || hash(s[3], Math.floor(t * 11 + s[3])) < 0.42) continue;
+          dot(px, py, 0.17, b.a, 0.55 * a); dot(px, py, 0.055, white, a);
+          continue;
         }
+        for (j = 1; j <= seg; j++) {
+          var x1 = b.x + s[0] * F[j], y1 = b.y + s[1] * F[j] - G[j], p0 = 1 - (j - 1) / seg, p1 = 1 - j / seg;
+          strip(x0, y0, 0.85 * a * p0 * p0, x1, y1, 0.85 * a * p1 * p1, b.width * (0.45 + 0.55 * p0)); x0 = x1; y0 = y1;
+        }
+        var tw = 0.85 + 0.15 * Math.sin(t * 31 + i * 1.7);
+        dot(px, py, 0.21 * hs, hue, 0.60 * a * tw); dot(px, py, 0.075 * hs, core, a * tw);
       }
-      for (i = 0; i < 26; i++) {
-        u = rep(t * (0.07 + (i % 5) * 0.016) + i * 0.173, 1);
-        var x = rep(i * 47.3 * k, w) + Math.sin(t * 1.4 + i * 1.7) * 9 * k, y = (h + 20) * u - 10;
-        var wide = Math.max(px, Math.round(Math.abs(Math.sin(t * 3 + i * 1.3)) * 3) * px);
-        ink(colors[i % colors.length], 0.85); ctx.fillRect(Math.round(x - wide / 2), Math.round(y), wide, px * 2);
+    }
+    function cometAt(c, k) { var e = 1 - (1 - k) * (1 - k); return [c.x0 + (c.x1 - c.x0) * e + Math.sin(k * 17 + c.seed) * 0.05 * (1 - k), c.y0 + (c.y1 - c.y0) * e]; }
+    function drawComet(c) {
+      var T = t - c.at, on = T < c.rise, after = on ? 1 : clamp(1 - (T - c.rise) / 0.35), p = null;
+      ctx.strokeStyle = css(mix(c.c, white, 0.2));
+      for (var j = 0; j <= 7; j++) {
+        var n = cometAt(c, clamp((T - 0.30 * j / 7) / c.rise)), p0 = 1 - (j - 1) / 7, p1 = 1 - j / 7;
+        if (p) strip(p[0], p[1], 0.9 * after * p0 * p0, n[0], n[1], 0.9 * after * p1 * p1, c.w * (0.3 + 0.7 * p0));
+        p = n;
       }
-      var bulbs = Math.max(6, Math.round(w / (24 * k)));
-      ink([13, 13, 41], 0.9);
-      for (i = 0; i <= bulbs * 4; i++) pixel(i / (bulbs * 4) * w, lightsY(i / (bulbs * 4)) * k, Math.max(1, px - 1));
-      for (i = 0; i < bulbs; i++) {
-        var s = (i + 0.5) / bulbs, lit = 0.5 + 0.5 * Math.sin(t * 4 - i * 2.1); c = colors[i % colors.length];
-        ink(c, 0.10 + 0.30 * lit); dot(s * w, (lightsY(s) + 6) * k, 9 * k);
-        ink(mix(mix(c, [0, 0, 0], 0.35), mix(c, white, 0.45), lit), 1); dot(s * w, (lightsY(s) + 6) * k, 5 * k);
+      for (var m = 0; m < 16; m++) {
+        var ago = hash(c.seed + m, 5) * 0.75, te = T - ago;
+        if (te < 0 || te > c.rise) continue;
+        var at = cometAt(c, te / c.rise);
+        dot(at[0] + (hash(c.seed + m, 9) - 0.5) * 0.7 * ago, at[1] - ago * ago * 1.6, 0.05, m % 3 ? c.c : cream, (1 - ago / 0.75) * (0.45 + 0.55 * hash(c.seed + m, Math.floor(t * 24))));
+      }
+      if (on) { var hd = cometAt(c, clamp(T / c.rise)); dot(hd[0], hd[1], 0.16 + c.w * 2.6, c.c, 0.6); dot(hd[0], hd[1], 0.05 + c.w * 0.8, white, 1); }
+    }
+
+    // ---- confetti: slips of paper tumbling over and over (in heights of a screen a little taller than the card, y up)
+    var papers = [[255, 209, 56], [255, 77, 92], [255, 107, 194], [77, 194, 255], [92, 224, 122], [173, 117, 255], [255, 143, 51]];
+    function sign() { return Math.random() < 0.5 ? -1 : 1; }
+    function slip(aspect) {
+      var long = 0.0092 * R(0.85, 1.15);
+      return { c: papers[Math.floor(Math.random() * 7)], x: R(0, aspect), y: R(0, 1), fall: R(0.19, 0.26), drift: R(-0.12, 0.12), sway: R(0.02, 0.05), flip: R(0, 6.28), fr: R(2.6, 6) * sign(),
+        turn: R(0, 6.28), tr: R(0.5, 1.8) * sign(), nod: R(0, 6.28), nr: R(0.8, 2), long: long, wide: long * R(0.48, 0.60) };
+    }
+    function confetti(dt, screen) {
+      var aspect = w / screen, breeze = 0.022 * Math.sin(t * 0.31) + 0.012 * Math.sin(t * 0.83 + 1);
+      while (paper.length < 20) paper.push(slip(aspect));
+      ctx.globalAlpha = 1;
+      paper.forEach(function (p) {
+        p.flip += p.fr * dt; p.turn += p.tr * dt; p.nod += p.nr * dt;
+        p.x += (p.drift + breeze + p.sway * Math.sin(p.flip)) * dt; p.y -= p.fall * (1.22 - 0.35 * Math.abs(Math.cos(p.flip))) * dt;
+        var edge = p.long + 0.02;
+        if (p.y < -edge) { p.x = R(0, aspect); p.y = 1 + edge + R(0, 0.08); }
+        if (p.x < -edge) p.x += aspect + edge * 2; else if (p.x > aspect + edge) p.x -= aspect + edge * 2;
+        // which way it's turned: u along it, v across it, n straight out of its face
+        var ct = Math.cos(p.turn), st = Math.sin(p.turn), nd = 0.75 * Math.sin(p.nod), cn = Math.cos(nd), sn = Math.sin(nd), cf = Math.cos(p.flip), sf = Math.sin(p.flip);
+        var u = [ct * cn, st * cn, sn], e2 = [-sn * ct, -sn * st, cn], v = [-st * cf + e2[0] * sf, ct * cf + e2[1] * sf, e2[2] * sf];
+        var n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], front = n[2] >= 0;
+        var d = Math.abs(n[0] * -0.36 + n[1] * 0.48 + n[2] * 0.80), k = (0.66 + 0.40 * d) * (front ? 1 : 0.83), g = Math.pow(d, 16) * (front ? 71 : 36);
+        ctx.fillStyle = css([Math.min(255, p.c[0] * k + g), Math.min(255, p.c[1] * k + g), Math.min(255, p.c[2] * k + g)]);
+        var cx = p.x * screen, cy = h - p.y * screen, ux = u[0] * p.long * screen, uy = -u[1] * p.long * screen, vx = v[0] * p.wide * screen, vy = -v[1] * p.wide * screen, vl = Math.hypot(vx, vy);
+        if (vl < 0.5) { vx = -uy / (Math.hypot(ux, uy) || 1) * 0.5; vy = ux / (Math.hypot(ux, uy) || 1) * 0.5; }
+        ctx.beginPath(); ctx.moveTo(cx + ux + vx, cy + uy + vy); ctx.lineTo(cx + ux - vx, cy + uy - vy); ctx.lineTo(cx - ux - vx, cy - uy - vy); ctx.lineTo(cx - ux + vx, cy - uy + vy); ctx.fill();
+      });
+    }
+
+    function step(dt) {
+      t += dt; next -= dt;
+      if (next <= 0) { next = R(0.5, 1.05); shell(); }
+      bursts = bursts.filter(function (b) { return t <= b.at + b.life; });
+      comets = comets.filter(function (c) { return t <= c.at + c.rise + 0.9; });
+    }
+    function frame(now) {
+      var dpr = Math.min(2, window.devicePixelRatio || 1), first = !last, dt = first ? 0 : Math.min(0.1, (now - last) / 1000), i;
+      w = fx.clientWidth; h = fx.clientHeight; tile = w / WIDE; halfH = h / tile / 2; last = now;
+      if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.globalAlpha = 1; ctx.clearRect(0, 0, w, h); ctx.lineCap = 'round';
+      if (first) for (i = 0; i < 40; i++) step(0.05); else step(dt);      // (it's already going on when the page opens)
+      ctx.globalCompositeOperation = 'lighter';
+      comets.forEach(drawComet);
+      bursts.forEach(function (b) { if (t >= b.at) drawBurst(b); });
+      ctx.globalCompositeOperation = 'source-over';
+      confetti(dt, h * 1.3);
+      // the strings of lights: every other bulb bright, then the rest
+      ctx.globalAlpha = 1;
+      if (lights.complete && lights.naturalWidth) {
+        ctx.imageSmoothingEnabled = false;
+        for (i = 0; i < w; i += 480) ctx.drawImage(lights, 0, Math.floor(t * 1.2) % 2 * 18, 240, 18, i, 0, 480, 36);
+        ctx.imageSmoothingEnabled = true;
       }
       requestAnimationFrame(frame);
     }
