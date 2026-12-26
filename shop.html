@@ -132,7 +132,8 @@
   var items = {
     golden_sparky_wings: { w: 37, h: 23, n: 3, k: 7, fps: 5 },
     frost_mace: { w: 39, h: 41, n: 6, k: 5, fps: 8, still: true },     // (a weapon held still, as in the game's card)
-    reindeer: { w: 17, h: 22, n: 1, k: 9, fps: 1 }
+    reindeer: { w: 17, h: 22, n: 1, k: 9, fps: 1 },
+    giant_new_year_dragon: { w: 76, h: 47, n: 7, k: Math.min(4, Math.max(2, Math.floor((window.innerWidth - 90) / 76))), fps: 8 }
   };
   // the pack's picture: an animated strip of square frames (like the game's store), or the item that comes with it
   function sprite(product, item, itemKey) {
@@ -192,6 +193,63 @@
     requestAnimationFrame(frame);
   }
 
+  // a New Year's card: fireworks going up and bursting, confetti falling and a string of party lights along its top - the
+  // same sums as the game's store card (StoreWindow.NewYearCard)
+  function newYear() {
+    var fx = $('fx'), cv = $('snow'), ctx = cv.getContext('2d'), t0 = performance.now();
+    var colors = [[255, 212, 74], [255, 84, 97], [77, 217, 255], [115, 242, 102], [255, 120, 230]];
+    fx.hidden = false;
+    function rep(x, n) { return x - Math.floor(x / n) * n; }
+    function mix(a, b, m) { return [0, 1, 2].map(function (i) { return Math.round(a[i] + (b[i] - a[i]) * m); }); }
+    function ink(c, a) { ctx.fillStyle = 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + Math.max(0, Math.min(1, a)) + ')'; }
+    function pixel(x, y, s) { ctx.fillRect(Math.round(x - s / 2), Math.round(y - s / 2), s, s); }
+    function dot(x, y, r) { ctx.beginPath(); ctx.arc(x, y, Math.max(0, r), 0, Math.PI * 2); ctx.fill(); }
+    function lightsY(s) { return 1 + 9 * Math.abs(Math.sin(s * Math.PI * 2)); }
+    var white = [255, 255, 255];
+    function frame(now) {
+      var dpr = window.devicePixelRatio || 1, w = fx.clientWidth, h = fx.clientHeight;
+      if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+      var t = (now - t0) / 1000, k = Math.min(1.6, Math.max(1, h / 476)), px = Math.max(2, Math.round(3 * k)), i, j, u, c;
+      for (var f = 0; f < 5; f++) {
+        var turn = t / 2.6 + f * 0.2 + 7, n = Math.floor(turn); u = turn - n;
+        var bx = w * (0.12 + 0.76 * rep((n * 5 + f) * 0.618034, 1)), by = h * (0.14 + 0.46 * rep((n * 5 + f) * 0.414214, 1));
+        c = colors[(n + f) % colors.length];
+        if (u < 0.3) {
+          var up = 1 - (1 - u / 0.3) * (1 - u / 0.3), y0 = h + (by - h) * up;
+          for (j = 0; j < 4; j++) { ink([255, 230, 153], 0.8 - j * 0.2); pixel(bx, y0 + j * px * 1.5, px); }
+          continue;
+        }
+        var v = (u - 0.3) / 0.7, spread = 1 - Math.pow(1 - v, 3), fade = Math.min(1, (1 - v) * 1.6);
+        if (v < 0.18) { ink([255, 247, 217], 0.4 * (1 - v / 0.18)); dot(bx, by, 15 * k * (1 - v * 3)); }
+        for (j = 0; j < 24; j++) {
+          var a = j * Math.PI / 12, reach = (j % 2 === 0 ? 72 : 46) * k;
+          for (var q = 0; q < 4; q++) {
+            var rr = reach * spread * (1 - q * 0.17);
+            ink(mix(c, white, q === 0 ? 0.55 : 0.1), fade * (1 - q * 0.2));
+            pixel(bx + Math.cos(a) * rr, by + Math.sin(a) * rr + 26 * k * v * v * (1 - q * 0.17), q === 0 ? px + 1 : px);
+          }
+        }
+      }
+      for (i = 0; i < 26; i++) {
+        u = rep(t * (0.07 + (i % 5) * 0.016) + i * 0.173, 1);
+        var x = rep(i * 47.3 * k, w) + Math.sin(t * 1.4 + i * 1.7) * 9 * k, y = (h + 20) * u - 10;
+        var wide = Math.max(px, Math.round(Math.abs(Math.sin(t * 3 + i * 1.3)) * 3) * px);
+        ink(colors[i % colors.length], 0.85); ctx.fillRect(Math.round(x - wide / 2), Math.round(y), wide, px * 2);
+      }
+      var bulbs = Math.max(6, Math.round(w / (24 * k)));
+      ink([13, 13, 41], 0.9);
+      for (i = 0; i <= bulbs * 4; i++) pixel(i / (bulbs * 4) * w, lightsY(i / (bulbs * 4)) * k, Math.max(1, px - 1));
+      for (i = 0; i < bulbs; i++) {
+        var s = (i + 0.5) / bulbs, lit = 0.5 + 0.5 * Math.sin(t * 4 - i * 2.1); c = colors[i % colors.length];
+        ink(c, 0.10 + 0.30 * lit); dot(s * w, (lightsY(s) + 6) * k, 9 * k);
+        ink(mix(mix(c, [0, 0, 0], 0.35), mix(c, white, 0.45), lit), 1); dot(s * w, (lightsY(s) + 6) * k, 5 * k);
+      }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+
   // "13d 4h", then "4h 12m", then "12m 9s"; the pack leaves when it reaches 0
   function tick() {
     if (!until) return;
@@ -224,6 +282,7 @@
         var vars = { cardTop: '--top', cardBottom: '--bottom', cardFrame: '--frame', cardTag: '--tag' };
         for (var v in vars) if (/^#[0-9A-Fa-f]{6}$/.test(p[v] || '')) $('pack').style.setProperty(vars[v], p[v]);
         if (p.christmas) { $('pack').classList.add('xmas'); snow(); }
+        else if (p.newYear) newYear();
         if (p.until) { until = Date.parse(p.until); $('timer').hidden = false; tick(); setInterval(tick, 1000); }
       }
       sprite(p.product, p.item, p.itemKey);
